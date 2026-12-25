@@ -7,6 +7,7 @@ import { PER_DAY } from './day.js';
 import { now } from './clock.js';
 import * as store from './store.js';
 import { play } from './sound.js';
+import { openSettings } from './settings.js';
 import { makeFile, canShare, viaSheet, share, download } from './save.js';
 
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), mix = (a, b, t) => a + (b - a) * t, io = t => t * t * (3 - 2 * t), out = t => 1 - (1 - t) ** 3;
@@ -46,7 +47,7 @@ function strip(g, day) {
   const q = g.createLinearGradient(0, -48, 0, 48); q.addColorStop(0, '#1b1918'); q.addColorStop(.1, '#121110'); q.addColorStop(.9, '#121110'); q.addColorStop(1, '#1d1b19'); g.fillStyle = q; g.fillRect(-170, -47, 340, 95); g.strokeStyle = '#38342f'; g.lineWidth = .6; g.strokeRect(-169.7, -46.7, 339.4, 94.4);
   for (let i = 0; i < PER_DAY; i++) {
     const x = FX(i) - 171, Y = FY - 68; g.fillStyle = '#050505'; g.fillRect(x, Y, 60, 75); g.strokeStyle = '#2a2724'; g.lineWidth = .6; g.strokeRect(x + .3, Y + .3, 59.4, 74.4);
-    g.fillStyle = g.strokeStyle = '#c98f4e'; digits(g, String(i + 1), x + 1, Y + 78, 7); g.beginPath(); g.moveTo(x + 9, Y + 79); g.lineTo(x + 13, Y + 81.5); g.lineTo(x + 9, Y + 84); g.fill(); g.globalAlpha = .55; g.fillRect(x + 30, Y + 79, .7, 5); g.fillRect(x + 33, Y + 79, 1.6, 5); g.fillRect(x + 36.4, Y + 79, .7, 5); g.globalAlpha = 1;
+    g.fillStyle = g.strokeStyle = '#c98f4e'; const no = i + 1 + PER_DAY * ((day?.part || 1) - 1), z = no > 9 ? 5 : 0; digits(g, String(no), x + 1, Y + 78, 7); g.beginPath(); g.moveTo(x + 9 + z, Y + 79); g.lineTo(x + 13 + z, Y + 81.5); g.lineTo(x + 9 + z, Y + 84); g.fill(); g.globalAlpha = .55; g.fillRect(x + 30, Y + 79, .7, 5); g.fillRect(x + 33, Y + 79, 1.6, 5); g.fillRect(x + 36.4, Y + 79, .7, 5); g.globalAlpha = 1;
   }
   const at = g.getTransform(); g.restore(); return at;
 }
@@ -81,8 +82,12 @@ function thumb(p, want) {
   const r = line.then(job); line = r.catch(() => { }); return r;
 }
 
+/* 一天最多一條 5 格；還原時如果同一天合併超過 5 張，就多接一條 */
+const load = async () => (await store.album()).flatMap(({ roll, list }) => { const m = new Map(); for (const p of list) { const k = Math.ceil(p.no / PER_DAY); (m.get(k) || m.set(k, []).get(k)).push(p); } return [...m].map(([part, l]) => ({ roll, part, list: l })); });
+const cell = p => (p.no - 1) % PER_DAY;
+
 export async function openAlbum(root, { get, set, onClose }) {
-  await preload(); const days = await store.album();
+  await preload(); let days = await load();
   root.textContent = ''; root.hidden = false; root.style.opacity = 0; let live = true;
   el(root, 'img', 'bg', IM.desk); const sc = el(root, 'div', 'scr'), sheet = el(sc, 'div', 'sheet'), sh = document.createElement('canvas'); sh.className = 'shadow'; sh.width = 186; sh.height = 403; sh.getContext('2d').drawImage(SH, 0, 0);
   const rows = new Map(), see = new IntersectionObserver(l => l.forEach(e => { const r = rows.get(e.target); e.isIntersecting ? r.paint() : r.drop(); }), { root: sc, rootMargin: '500px 0px' });
@@ -90,22 +95,23 @@ export async function openAlbum(root, { get, set, onClose }) {
     const e = el(sheet, 'div', 'row'), c = el(e, 'canvas'), im = {}, r = { im, day, on: 0, hot: [] }; c.width = c.height = 0;
     r.paint = () => {
       if (r.on) return; const my = r.on = Math.random(), k = Math.min(3, devicePixelRatio || 1) * e.clientWidth / RW; c.width = Math.round(RW * k); c.height = Math.round(RH * k); const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, 0, 0); const at = strip(g, day);
-      day?.list.forEach((p, i) => thumb(p, () => live && r.on === my).then(t => { if (!t || r.on !== my) return; im[i] = t; g.setTransform(at); g.imageSmoothingQuality = 'high'; const x = FX(p.no - 1) - 171, y = FY - 68; g.drawImage(t, x, y, 60, 75); g.strokeStyle = '#0009'; g.lineWidth = 1; g.strokeRect(x + .3, y + .3, 59.4, 74.4); r.n = (r.n || 0) + 1; }).catch(err => console.warn('thumb', err)));
+      day?.list.forEach((p, i) => thumb(p, () => live && r.on === my).then(t => { if (!t || r.on !== my) return; im[i] = t; g.setTransform(at); g.imageSmoothingQuality = 'high'; const x = FX(cell(p)) - 171, y = FY - 68; g.drawImage(t, x, y, 60, 75); g.strokeStyle = '#0009'; g.lineWidth = 1; g.strokeRect(x + .3, y + .3, 59.4, 74.4); r.n = (r.n || 0) + 1; }).catch(err => console.warn('thumb', err)));
     };
     r.drop = () => { if (!r.on) return; r.on = 0; r.n = 0; c.width = c.height = 0; for (const i in im) delete im[i]; };
-    day?.list.forEach((p, i) => { const b = el(e, 'button', 'fr'); b.setAttribute('aria-label', T.aria.photo(day.roll.slice(5).replace('-', '.'), p.no)); b.style.left = `${FX(p.no - 1) / RW * 100}%`; b.onclick = () => { play('key'); zoom(root, r, i); }; r.hot[i] = b; });
+    day?.list.forEach((p, i) => { const b = el(e, 'button', 'fr'); b.setAttribute('aria-label', T.aria.photo(day.roll.slice(5).replace('-', '.'), p.no)); b.style.left = `${FX(cell(p)) / RW * 100}%`; b.onclick = () => { play('key'); zoom(root, r, i); }; r.hot[i] = b; });
     rows.set(e, r); see.observe(e);
   };
-  days.forEach(row); if (!days.length) { row(null); el(sc, 'p', 'none').textContent = T.empty; }
+  const none = el(sc, 'p', 'none'); none.textContent = T.empty;
+  const fill = () => { rows.forEach((r, e) => { see.unobserve(e); r.drop(); }); rows.clear(); sheet.textContent = ''; days.forEach(row); none.hidden = days.length > 0; if (!days.length) row(null); }; fill();
   el(root, 'div', 'sheen'); root.append(sh);
 
   const foot = el(root, 'div', 'foot'), back = el(foot, 'button', 'pill on'), gear = el(foot, 'button', 'gear'); back.textContent = T.back; gear.setAttribute('aria-label', T.settings);
   gear.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 8h7M17 8h3M4 16h3M13 16h7"/><circle cx="14" cy="8" r="2.6"/><circle cx="10" cy="16" r="2.6"/></svg>';
-  gear.onclick = () => { play('key'); settings(root, get, set, gear); };
+  gear.onclick = () => { play('key'); openSettings(root, { get, set, from: gear, onRestore: async () => { days = await load(); if (live) fill(); } }); };
   const close = async () => { if (!live) return; live = false; play('key'); await anim(260, t => { root.style.opacity = 1 - t; }); see.disconnect(); rows.forEach(r => r.drop()); root.hidden = true; root.style.opacity = ''; root.textContent = ''; onClose(); };
   back.onclick = close;
   play('slide', .2); await anim(360, t => { root.style.opacity = clamp(t * 1.6); sheet.style.transform = `translateY(${(1 - out(t)) * 46}px)`; }); sheet.style.transform = '';
-  return { close, days, rows };
+  return { close, rows };
 }
 
 /* 放大：從印樣那一格拿起來，再點放回去；左右滑看同一天的其他張 */
@@ -149,16 +155,4 @@ function zoom(root, r, i) {
   b.onpointerup = () => { if (x0 === null) return; x0 = null; if (busy) return; Math.abs(dx) < 8 ? close() : go(Math.abs(dx) < 55 ? 99 : dx < 0 ? 1 : -1); };
   b.onpointercancel = () => { x0 = null; if (!busy) go(99); };
   b.onkeydown = e => { if (e.target !== b) { if (e.key === 'Escape') close(); return; } if (busy) return; dx = 0; if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); else if (['Enter', ' ', 'Escape'].includes(e.key)) { e.preventDefault(); close(); } };
-}
-
-function settings(root, get, set, from) {
-  const w = el(root, 'div', 'set'), box = el(w, 'div', 'box'); box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', T.settings); el(box, 'h2').textContent = T.settings;
-  for (const k of ['sound', 'stamp']) {
-    const r = el(box, 'label', 'line'), t = el(r, 'span'); el(t, 'b').textContent = T[k][0]; el(t, 'small').textContent = T[k][1];
-    const s = el(r, 'button', 'sw'); s.setAttribute('role', 'switch'); s.setAttribute('aria-label', T[k][0]); s.setAttribute('aria-checked', get(k)); s.onclick = () => { const v = !get(k); set(k, v); s.setAttribute('aria-checked', v); play('key'); };
-  }
-  el(box, 'p').textContent = T.privacy; const ok = el(box, 'button', 'pill'); ok.textContent = T.done;
-  const close = () => { play('key'); w.classList.remove('on'); setTimeout(() => { w.remove(); from.focus({ preventScroll: true }); }, calm ? 0 : 280); };
-  ok.onclick = close; w.onclick = e => { if (e.target === w) close(); }; w.onkeydown = e => { if (e.key === 'Escape') close(); };
-  void w.offsetWidth; w.classList.add('on'); ok.focus({ preventScroll: true });
 }

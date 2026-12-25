@@ -57,7 +57,8 @@ export async function openBag(root, bag, { onKeep, onClose }) {
   const fp = printed(IM.front, bag.roll, N); fr.width = fp.width; fr.height = fp.height; fr.getContext('2d').drawImage(fp, 0, 0);
   const K = whole.width / 340; s0.width = whole.width; s0.height = whole.height; const g0 = s0.getContext('2d');
   sp.width = 1000; sp.height = 560; Object.assign(sp.style, { width: '500px', height: '280px', left: '-64px', top: '35px', filter: 'drop-shadow(2px 3px 2px #0006)' }); const g2 = sp.getContext('2d');
-  const rot = [-1.3, 1.1, 2.6, -2.4, .4], ofs = [0, 3, -3, 2, -2];
+  /* 平常最多 5 張；還原合併過的可能更多 */
+  const rot = ps.map((_, i) => [-1.3, 1.1, 2.6, -2.4, .4][i % 5]), ofs = ps.map((_, i) => [0, 3, -3, 2, -2][i % 5]);
   ps.forEach((p, i) => { P.paint(p, null, 0); p.style.zIndex = N - i; }); fr.style.zIndex = s0.style.zIndex = N + 5; sp.style.zIndex = N + 6;
   const lay = (py, ey, k) => { ps.forEach((p, i) => put(p, ofs[i] * k, py, rot[i] * k, mix(.98, 1, k))); put(bk, 0, ey); put(fr, 0, ey); }; lay(20, 0, 0);
 

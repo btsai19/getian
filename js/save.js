@@ -2,7 +2,7 @@
 import { develop } from './film.js';
 import { toJpeg } from './camera.js';
 import { image } from './gl.js';
-const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+import { ios } from './guide.js';
 
 /* 在 JPEG 前面加一小段 EXIF，只有拍攝時間，沒有位置也沒有機型。這樣存進手機相簿會排在對的日子 */
 export async function withDate(blob, ms) {

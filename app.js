@@ -11,9 +11,10 @@ import { openBath } from './js/bath.js';
 import { openAlbum } from './js/album.js';
 import { ORDER } from './js/film.js';
 import { stampText } from './js/stamp.js';
+import { opening as unfold } from './js/opening.js';
+import { ios, standalone, inApp, openGuide } from './js/guide.js';
 
 const $ = (s, r = document) => r.querySelector(s), R = document.documentElement;
-const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const C = x => Math.max(0, Math.min(1, x)), ease = t => t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2, io = t => t * t * (3 - 2 * t);
 
@@ -33,6 +34,7 @@ if (!phone && !TEST) {
 } else main();
 
 async function main() {
+  const flag = (k, v) => { try { if (v === undefined) return localStorage.getItem('getian.' + k); localStorage.setItem('getian.' + k, v); } catch { return null; } };
   /* ---- 機身上的零件 ---- */
   const P = { sh: [186, 638], wh: [306, 638], ct: [66, 638], fl: [66, 552], fz: [306, 552], al: [306, 750], fm: [186, 547] }, HAND = 11, PITCH = 8.8;
   const cam = $('#cam'), stage = $('.stage', cam), body = $('.body', cam), slot = $('.slot', cam), msg = $('.msg', cam), note = $('.note', cam), dark = $('.dark', cam), dim = $('.blind', cam), video = $('video', cam);
@@ -45,25 +47,30 @@ async function main() {
   const mod = (a, n) => ((a % n) + n) % n, dW = a => fr('wheel', Math.floor(mod(a, 1) * 10)), dF = f => fr('film', mod(Math.round(f * 6), 18));
   const dC = c => fr('count', Math.max(0, Math.min(30, Math.round((PER_DAY - c) * 6))));
   cam.hidden = false;
+  /* 開場：24 小時內第一次打開播長版，其他播短版 */
+  const seen = +flag('open') || 0, long = !(now() - seen < 864e5 && now() >= seen); if (long) flag('open', now());
+  const intro = unfold($('.vf', cam), video, { long, live: () => C1.live, skip: () => msg.classList.contains('on') && msg.dataset.k !== 'open' + T.opening + ',', shade: () => need() ? .62 : 0 });
   await Promise.all([...Object.keys(parts).map(async k => { I[k] = await image(`img/${k}.webp`); }), $('.shell').decode?.().catch(() => { })]);
   ['shut', 'flip', 'flash', 'album', 'film'].forEach(k => fr(k, 0)); dW(0);
+
+  intro.play();
 
   /* ---- 狀態 ---- */
   const S = { photos: [], roll: '', n: PER_DAY, wound: HAND, busy: false, front: false, flash: false, scene: 'cam', bag: '', asked: false, loaded: false, film: ORDER[0], sound: true, stamp: false };
   const need = () => S.wound < HAND;
   let noteT; const tell = t => { note.textContent = t; note.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => note.classList.remove('on'), 1900); };
-  const panel = (k, a, fn) => {
+  const panel = (k, a, fn, fn2) => {
     if (!a) { msg.classList.remove('on'); msg.dataset.k = ''; return; }
     const id = k + a.join(); if (msg.dataset.k === id) return; msg.dataset.k = id; msg.textContent = '';
     const b = document.createElement('b'), s = document.createElement('span'); b.textContent = a[0]; s.textContent = a[1]; msg.append(b, s);
     if (a[2]) { const x = document.createElement('button'); x.textContent = a[2]; x.onclick = fn; msg.append(x); }
+    if (a[3]) { const x = document.createElement('button'); x.className = 'soft'; x.textContent = a[3]; x.onclick = fn2; msg.append(x); }
     msg.classList.add('on');
   };
   const dayWord = at => T.day(daysUntil(now(), at));
 
   /* ---- 相機開關 ---- */
   const C1 = new Camera(video, () => S.scene === 'cam' && !document.hidden && startCam());
-  const flag = (k, v) => { try { if (v === undefined) return localStorage.getItem('getian.' + k); localStorage.setItem('getian.' + k, v); } catch { return null; } };
   let trouble = null, opening = false;
   const torchUi = () => { $('.noflash').hidden = flag('torch') === '1'; B.flash.hidden = G.flash.canvas.hidden = flag('torch') !== '1'; };
   const setFlash = v => { S.flash = v; G.flash.canvas.classList.toggle('on', v); };
@@ -79,14 +86,20 @@ async function main() {
     }
     screenState();
   }
+  const guide = () => { play('key'); cam.inert = true; openGuide($('#guide'), () => { cam.inert = false; }); };
+  const copy = async () => { play('key'); const u = location.origin + location.pathname; let t = T.copied; try { await navigator.clipboard.writeText(u); } catch { t = u.replace('https://', ''); } tell(t); };
   /* 觀景窗現在該顯示什麼 */
   function screenState() {
     if (S.scene !== 'cam') return;
     if (!S.loaded) return;
-    if (S.n === 0 && !need()) { const mine = S.photos.filter(p => p.roll === S.roll); C1.stop(); opening = false; return panel('end', T.end(dayWord(mine.length ? Math.max(...mine.map(p => p.readyAt)) : readyAt(now())))); }
+    if (S.n === 0 && !need()) { const mine = S.photos.filter(p => p.roll === S.roll); C1.stop(); opening = false; const t = T.end(dayWord(mine.length ? Math.max(...mine.map(p => p.readyAt)) : readyAt(now()))); return standalone || inApp ? panel('end', t) : panel('end', [...t, T.guide.open], guide); }
     if (S.fail) return panel('fail', T.saveFail, () => { S.fail = false; screenState(); });
     if (trouble) return panel('bad', trouble, startCam);
-    if (!S.asked) return panel('ask', ios && !standalone ? T.installFirst : T.allow, () => { S.asked = true; startCam(); });
+    if (!S.asked) {
+      const go = () => { S.asked = true; startCam(); };
+      if (inApp) return panel('ask', T.inApp(ios), copy, go);
+      return ios && !standalone ? panel('ask', T.installFirst, guide, go) : panel('ask', T.allow, go);
+    }
     if (opening) return panel('open', [T.opening, '']);
     if (!C1.stream && !document.hidden) return startCam();
     panel();
@@ -123,7 +136,7 @@ async function main() {
   const press = x => { to = x; cancelAnimationFrame(raf); (function t() { p += (to - p) * (to > p ? .75 : .34); if (Math.abs(to - p) < .02) p = to; fr('shut', Math.round(p * 4)); if (p !== to) raf = requestAnimationFrame(t); })(); };
   const inside = e => { const b = B.shutter.getBoundingClientRect(); return Math.hypot(e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2) < b.width * .62; };
   const depth = () => need() || S.busy || !S.n || !C1.live ? .3 : 1;
-  B.shutter.onpointerdown = e => { held = true; try { B.shutter.setPointerCapture(e.pointerId); } catch { /* 沒關係 */ } press(depth()); };
+  B.shutter.onpointerdown = e => { intro.end(140); held = true; try { B.shutter.setPointerCapture(e.pointerId); } catch { /* 沒關係 */ } press(depth()); };
   B.shutter.onpointermove = e => { if (held) { const d = inside(e) ? depth() : 0; if (d !== to) press(d); } };
   B.shutter.onpointerup = e => { if (!held) return; held = false; press(0); if (inside(e)) shoot(); };
   B.shutter.onpointercancel = () => { held = false; press(0); };
@@ -183,7 +196,7 @@ async function main() {
   };
 
   /* ---- 出片口：洗好了就拿紙袋，還沒好就進暗房 ---- */
-  const leave = s => { S.scene = s; C1.stop(); setFlash(false); panel(); }, home = () => { S.scene = 'cam'; S.bag = null; cam.inert = false; refresh(true); };
+  const leave = s => { intro.end(0); S.scene = s; C1.stop(); setFlash(false); panel(); }, home = () => { S.scene = 'cam'; S.bag = null; cam.inert = false; refresh(true); };
   B.slot.onclick = async () => {
     if (S.busy || S.scene !== 'cam' || !S.loaded) return; const all = bags(S.photos, now()), b = all.find(x => x.ready);
     if (b) {

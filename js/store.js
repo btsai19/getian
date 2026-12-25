@@ -57,6 +57,11 @@ export async function album() {
   for (const p of await get(db.transaction('photos').objectStore('photos').index('opened').getAll(1))) (m.get(p.roll) || m.set(p.roll, []).get(p.roll)).push(p);
   return [...m].map(([roll, list]) => ({ roll, list: list.sort((a, b) => a.no - b.no) })).sort((a, b) => a.roll < b.roll ? 1 : -1);
 }
+/* 備份和還原用 */
+export async function all() { await open(); return get(db.transaction('photos').objectStore('photos').getAll()); }
+export async function count() { await open(); return get(db.transaction('photos').objectStore('photos').count()); }
+export async function putBack(photo) { await open(); const tx = write('photos'), end = done(tx); tx.objectStore('photos').add(photo); await end; }
+
 /* 小圖可以隨時重算，存不進去也沒關係 */
 export async function getThumb(id) { await open(); return get(db.transaction('thumbs').objectStore('thumbs').get(id)); }
 export async function putThumb(id, blob) { await open(); const tx = write('thumbs'), end = done(tx); tx.objectStore('thumbs').put(blob, id); await end; }
