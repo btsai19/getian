@@ -1,0 +1,79 @@
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--z:1;--x:0px;--y:0px;--cream:#c9c5ba;--dim:#98948b}
+html,body{height:100%;overflow:hidden;background:#0c0c0c;overscroll-behavior:none}
+body{position:fixed;inset:0;color:var(--cream);font-family:-apple-system,"PingFang TC","Noto Sans TC",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#safe{position:fixed;top:env(safe-area-inset-top);right:env(safe-area-inset-right);bottom:max(0px,calc(env(safe-area-inset-bottom) - 14px));left:env(safe-area-inset-left);visibility:hidden}
+.layer{position:fixed;inset:0;overflow:hidden}
+.stage{position:absolute;left:0;top:0;width:372px;height:806px;transform:translate(var(--x),var(--y)) scale(var(--z));transform-origin:0 0}
+
+/* 相機 */
+#cam .stage{clip-path:inset(5px 2px 1px 2px round 52px)}
+.body{position:absolute;inset:0}
+.shell{position:absolute;inset:0;width:372px;height:806px;pointer-events:none}
+.noflash{position:absolute;left:276px;top:522px;width:60px;height:60px;pointer-events:none}
+.sp{position:absolute;display:block;pointer-events:none}
+.key{transition:filter .18s}.key.on{clip-path:circle(16px);filter:brightness(2.3) contrast(1.25)}
+.hit{position:absolute;border-radius:50%}.hit.r{border-radius:14px}
+.hit.drag{touch-action:none}
+.vf{position:absolute;left:42px;top:93px;width:288px;height:358px;background:#070707;overflow:hidden}
+.vf>i,.vf video{position:absolute;inset:0;width:100%;height:100%}
+.vf video{object-fit:cover}.vf video.front{transform:scaleX(-1)}
+.vf video::-webkit-media-controls{display:none!important}
+.dark,.blind{background:#000;opacity:0}
+.glass{pointer-events:none;background:linear-gradient(118deg,#ffffff26 0,#ffffff0d 24%,transparent 24.6%),radial-gradient(120% 100% at 50% 45%,transparent 62%,#00000075)}
+.msg{position:absolute;z-index:1;inset:0;background:linear-gradient(118deg,#ffffff14 0,#ffffff08 24%,transparent 24.6%),#0a0a0a;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 30px;text-align:center;opacity:0;visibility:hidden;transition:opacity .5s,visibility .5s}
+.msg.on{opacity:1;visibility:visible}
+.msg b{font-size:19px;font-weight:500;letter-spacing:.06em}
+.msg span{text-wrap:balance;font-size:15px;line-height:1.6;color:var(--dim)}
+.msg button,.pill{font-size:16px;padding:12px 22px;border-radius:10px;color:#161514;background:var(--cream);box-shadow:0 3px 0 #7c786f;transition:transform .08s,box-shadow .08s}
+.msg button{margin-top:10px}
+.msg button:active,.pill:active{transform:translateY(3px);box-shadow:0 0 0 #7c786f}
+.note{position:absolute;left:0;right:0;bottom:16px;text-align:center;font-size:15px;color:#fff;text-shadow:0 1px 3px #000,0 0 10px #000a;opacity:0;transition:opacity .25s;pointer-events:none}
+.note.on{opacity:1}
+.slot{position:absolute;left:54px;top:750px;width:186px;height:56px;overflow:hidden;visibility:hidden}
+.slot.on{visibility:visible}
+.slot canvas{position:absolute;left:13px;top:-158px;width:160px;height:195.8px;transform:translateY(-46px);transition:transform .75s cubic-bezier(.2,.9,.25,1);filter:drop-shadow(0 3px 4px #000c) brightness(.82)}
+.slot.on canvas{transform:none}
+.slot::after{content:"";position:absolute;left:0;right:0;top:0;height:9px;background:linear-gradient(#000c,#0000)}
+
+/* 拆紙袋 */
+#pick{touch-action:none}
+#pick .bg,#pick .shade{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#pick .shade{mix-blend-mode:multiply;z-index:3}
+#pick .stage{z-index:2}
+#pick .stage>*{position:absolute;left:0;top:0;pointer-events:none}
+.print{width:312px;height:380px;left:30px!important;top:213px!important;filter:drop-shadow(1px 1px 1px #0006) drop-shadow(2px 4px 4px #0004)}
+.print.top{filter:drop-shadow(1px 1px 1px #0007) drop-shadow(5px 9px 10px #0006)}
+.env{width:340px;height:416px;left:16px!important;top:215px!important}
+.eb{filter:drop-shadow(2px 3px 2px #0008) drop-shadow(9px 16px 16px #0006)}
+.ef{filter:drop-shadow(0 -1px 1.5px #0006)}
+.hint{position:absolute;z-index:5;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 92px);text-align:center;font-size:16px;color:#2a2723;pointer-events:none;opacity:0;transition:opacity .4s}
+.hint.on{opacity:1}
+.foot{position:absolute;z-index:6;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 26px);text-align:center}
+.foot .pill{opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s,transform .08s,box-shadow .08s}
+.foot .pill.on{opacity:1;visibility:visible}
+#pick .pill{background:#1b1a19;color:var(--cream);box-shadow:0 3px 0 #000a}
+#pick .pill:active{box-shadow:0 0 0 #000a}
+
+/* 暗房：整個 app 只有這裡是紅的 */
+#bath{background:#050000;touch-action:none}
+#bath canvas,#bath img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#bath .tell{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;color:#3a0703;pointer-events:none;display:grid;gap:8px}
+#bath .tell b{font-size:22px;font-weight:600;letter-spacing:.06em}#bath .tell span{font-size:17px}
+#bath .pill{background:#5c0f08;color:#ffb3a3;box-shadow:0 3px 0 #2a0402}#bath .pill:active{box-shadow:0 0 0 #2a0402}
+#bath .fall{filter:grayscale(1) brightness(.7)}#bath .red{position:absolute;inset:0;background:#d01808;mix-blend-mode:multiply}
+
+/* 電腦、橫放 */
+#gate{display:grid;place-content:center;gap:12px;text-align:center;padding:30px;background:#0c0c0c;justify-items:center}
+#gate img{width:112px;height:112px;border-radius:25px;margin-bottom:12px}
+#gate h1{font-size:24px;font-weight:500;letter-spacing:.06em}#gate p{font-size:16px;color:var(--dim);max-width:26em;line-height:1.7}#gate code{font-size:16px;color:var(--cream);-webkit-user-select:text;user-select:text}
+#turn{display:none;place-content:center;background:#0c0c0c;z-index:50;font-size:18px}
+@media(orientation:landscape) and (max-height:500px) and (pointer:coarse){#turn{display:grid}}
+
+/* 測試面板（只在本機或 ?test） */
+#test{position:fixed;z-index:60;right:8px;top:calc(env(safe-area-inset-top) + 8px);font-size:13px;background:#222d;color:#fff;border-radius:10px;padding:6px 10px;max-width:190px}
+#test summary{cursor:pointer}#test button{display:block;width:100%;text-align:left;padding:8px 6px;border-top:1px solid #555}
+@media(prefers-reduced-motion:reduce){.slot canvas,.msg,.note{transition:none}}

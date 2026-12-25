@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'">
+<title>隔天</title>
+<meta name="description" content="放在手機裡的底片相機。一天 5 張，隔天早上才洗好。">
+<meta name="theme-color" content="#0c0c0c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="隔天">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="safe" aria-hidden="true"></div>
+<div id="cam" class="layer" hidden>
+  <div class="stage"><div class="body">
+    <div class="vf"><video playsinline muted autoplay></video><i class="dark"></i><i class="blind"></i><div class="msg" role="status"></div><i class="glass"></i><p class="note" role="status"></p></div>
+    <img class="shell" src="img/cam.webp" alt="">
+    <img class="noflash" src="img/noflash.webp" alt="">
+    <div class="slot"></div>
+  </div></div>
+</div>
+<div id="pick" class="layer" hidden></div>
+<div id="bath" class="layer" hidden></div>
+<div id="gate" class="layer" hidden></div>
+<div id="turn" class="layer"></div>
+<noscript>請開啟 JavaScript。</noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
