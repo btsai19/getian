@@ -3,11 +3,14 @@ import { PER_DAY, rollOf, readyAt, daysUntil, bags, left } from './js/day.js';
 import { now, TEST, LOCAL } from './js/clock.js';
 import * as store from './js/store.js';
 import { Camera, toJpeg } from './js/camera.js';
-import { play, buzz } from './js/sound.js';
+import { play, buzz, setSound } from './js/sound.js';
 import { image } from './js/gl.js';
 import { printed } from './js/bag.js';
 import { preload, openBag } from './js/pickup.js';
 import { openBath } from './js/bath.js';
+import { openAlbum } from './js/album.js';
+import { ORDER } from './js/film.js';
+import { stampText } from './js/stamp.js';
 
 const $ = (s, r = document) => r.querySelector(s), R = document.documentElement;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent), standalone = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
@@ -46,7 +49,7 @@ async function main() {
   ['shut', 'flip', 'flash', 'album', 'film'].forEach(k => fr(k, 0)); dW(0);
 
   /* ---- 狀態 ---- */
-  const S = { photos: [], roll: '', n: PER_DAY, wound: HAND, busy: false, front: false, flash: false, scene: 'cam', bag: '', asked: false, loaded: false };
+  const S = { photos: [], roll: '', n: PER_DAY, wound: HAND, busy: false, front: false, flash: false, scene: 'cam', bag: '', asked: false, loaded: false, film: ORDER[0], sound: true, stamp: false };
   const need = () => S.wound < HAND;
   let noteT; const tell = t => { note.textContent = t; note.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => note.classList.remove('on'), 1900); };
   const panel = (k, a, fn) => {
@@ -102,6 +105,8 @@ async function main() {
     if (force || roll !== S.roll) {
       let list, un; try { list = await store.current(roll); un = await store.getMeta('unwound'); } catch (e) { console.warn(e); S.loaded = true; return panel('load', T.loadFail, () => refresh(true)); }
       const changed = S.roll && roll !== S.roll;
+      /* 今天開拍了就用今天那款，還沒拍就用上次選的 */
+      const mine = list.find(p => p.roll === roll); if (mine) S.film = mine.film; else S.film = S.pickFilm || S.film; filmUi();
       S.photos = list; S.roll = roll; S.loaded = true; S.n = left(list, now()); S.wound = un === roll ? 0 : HAND;
       dC(S.n + (need() ? 1 : 0)); dim.style.opacity = need() ? .62 : 0; if (changed) play('done');
       B.shutter.setAttribute('aria-label', `${T.aria.shutter}，${T.aria.count(S.n)}`);
@@ -139,7 +144,7 @@ async function main() {
       lift = setTimeout(() => { dim.style.opacity = .62; dark.style.opacity = 0; dark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120 }); }, 200);
       if (!calm) body.animate([{ translate: '0 0' }, { translate: '0 1.5px', offset: .3 }, { translate: '0 -.6px', offset: .65 }, { translate: '0 0' }], { duration: 130 });
       const roll = rollOf(at), blob = await toJpeg(frame);
-      photo = await store.addPhoto({ roll, no: PER_DAY - S.n + 1, at, readyAt: readyAt(at), film: 'warm', seed: Math.random() * 1000, leak: Math.random() < 1 / 20, front: S.front, opened: 0, blob });
+      photo = await store.addPhoto({ roll, no: PER_DAY - S.n + 1, at, readyAt: readyAt(at), film: S.film, seed: Math.random() * 1000, leak: Math.random() < 1 / 20, front: S.front, stamp: S.stamp ? stampText(at) : '', opened: 0, blob });
     } catch (e) { console.warn('save', e); if (S.flash) C1.torch(false); clearTimeout(lift); dark.style.opacity = dim.style.opacity = 0; S.busy = false; S.fail = true; return screenState(); }
     /* 確定存好了才扣張數 */
     S.photos.push(photo); S.n--; S.wound = 0;
@@ -165,8 +170,17 @@ async function main() {
   const key = (k, fn) => { const e = B[k], up = () => { fr(k, 1); setTimeout(() => fr(k, 0), 50); }; e.onpointerdown = () => fr(k, 2); ['pointerup', 'pointerleave', 'pointercancel'].forEach(x => e.addEventListener(x, up)); e.onclick = () => { play('key'); fn(); }; };
   key('flip', async () => { if (S.busy || !C1.live) return; S.busy = true; setFlash(false); dark.style.opacity = 1; S.front = !S.front; await startCam(); dark.style.opacity = 0; dark.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 }); S.busy = false; });
   key('flash', () => { if (S.front) return tell(T.noFlash); setFlash(!S.flash); tell(T.flash(S.flash)); });
-  key('album', () => tell(T.noAlbum));
-  let rolling = false; B.film.onclick = () => { if (rolling) return; rolling = true; play('stuck'); tell(T.onlyWarm); const t0 = performance.now(); (function t() { const k = C((performance.now() - t0) / 240); dF(Math.sin(k * Math.PI) * .2); if (k < 1) requestAnimationFrame(t); else rolling = false; })(); };
+  key('album', async () => {
+    if (S.busy || S.scene !== 'cam' || !S.loaded) return; leave('album'); cam.inert = true;
+    try { S.album = await openAlbum($('#album'), { get: k => S[k], set: (k, v) => { S[k] = v; if (k === 'sound') setSound(v); store.setMeta(k, v).catch(e => console.warn(e)); }, onClose: home }); } catch (e) { console.warn('album', e); $('#album').hidden = true; home(); tell(T.loadFail[0]); }
+  });
+  /* 底片窗：第一張之前可以換，開拍後鎖住 */
+  let rolling = false; const filmUi = () => { if (!rolling) dF(ORDER.indexOf(S.film)); B.film.setAttribute('aria-label', T.film(T.films[S.film])); };
+  B.film.onclick = () => {
+    if (rolling || S.busy || !S.loaded) return; rolling = true; const lock = S.n < PER_DAY, f0 = ORDER.indexOf(S.film), t0 = performance.now();
+    if (lock) { play('stuck'); tell(T.filmLocked(T.films[S.film])); } else { play('key'); S.film = S.pickFilm = ORDER[(f0 + 1) % 3]; tell(T.film(T.films[S.film])); store.setMeta('film', S.film).catch(e => console.warn(e)); }
+    (function t() { const k = C((performance.now() - t0) / (lock ? 240 : 380)); dF(lock ? f0 + Math.sin(k * Math.PI) * .2 : f0 + io(k)); if (k < 1) requestAnimationFrame(t); else { rolling = false; filmUi(); } })();
+  };
 
   /* ---- 出片口：洗好了就拿紙袋，還沒好就進暗房 ---- */
   const leave = s => { S.scene = s; C1.stop(); setFlash(false); panel(); }, home = () => { S.scene = 'cam'; S.bag = null; cam.inert = false; refresh(true); };
@@ -184,6 +198,7 @@ async function main() {
   };
 
   torchUi(); S.asked = flag('allowed') === '1';
+  try { const [f, s, d] = await Promise.all(['film', 'sound', 'stamp'].map(store.getMeta)); if (ORDER.includes(f)) S.pickFilm = f; S.sound = s !== false; S.stamp = d === true; setSound(S.sound); } catch (e) { console.warn(e); }
   await refresh(true);
   if (TEST) (await import('./js/test.js')).panel({ S, refresh: () => refresh(true) });
   if ('serviceWorker' in navigator && !LOCAL) navigator.serviceWorker.register('sw.js').catch(e => console.warn('sw', e));

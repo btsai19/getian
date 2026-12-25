@@ -1,5 +1,5 @@
 /* 資料層：照片和設定都在這支手機的 IndexedDB。其他檔案不直接碰資料庫。
-   照片：{ id, roll, no, at, readyAt, film, seed, leak, front, opened: 0|1, blob（原始影像 JPEG） } */
+   照片：{ id, roll, no, at, readyAt, film, seed, leak, front, stamp, opened: 0|1, blob（原始影像 JPEG） } */
 import { TEST } from './clock.js';
 const NAME = TEST ? 'getian-test' : 'getian';
 let db;
@@ -10,8 +10,11 @@ const write = (...s) => { try { return db.transaction(s, 'readwrite', { durabili
 
 export async function open() {
   if (db) return;
-  const rq = indexedDB.open(NAME, 1);
-  rq.onupgradeneeded = () => {
+  const rq = indexedDB.open(NAME, 2);
+  rq.onupgradeneeded = e => {
+    /* 第 2 版多了相簿用的小圖，原本的照片不動 */
+    rq.result.createObjectStore('thumbs');
+    if (e.oldVersion) return;
     const p = rq.result.createObjectStore('photos', { keyPath: 'id', autoIncrement: true });
     p.createIndex('roll', 'roll'); p.createIndex('opened', 'opened');
     rq.result.createObjectStore('meta');
@@ -47,8 +50,19 @@ export async function markOpened(ids) {
   await end;
 }
 
+/* 相簿：所有拆開過的照片，新的在前面 */
+export async function album() {
+  await open();
+  const m = new Map();
+  for (const p of await get(db.transaction('photos').objectStore('photos').index('opened').getAll(1))) (m.get(p.roll) || m.set(p.roll, []).get(p.roll)).push(p);
+  return [...m].map(([roll, list]) => ({ roll, list: list.sort((a, b) => a.no - b.no) })).sort((a, b) => a.roll < b.roll ? 1 : -1);
+}
+/* 小圖可以隨時重算，存不進去也沒關係 */
+export async function getThumb(id) { await open(); return get(db.transaction('thumbs').objectStore('thumbs').get(id)); }
+export async function putThumb(id, blob) { await open(); const tx = write('thumbs'), end = done(tx); tx.objectStore('thumbs').put(blob, id); await end; }
+
 export async function getMeta(k) { await open(); return get(db.transaction('meta').objectStore('meta').get(k)); }
 export async function setMeta(k, v) { await open(); const tx = write('meta'), end = done(tx); tx.objectStore('meta').put(v, k); await end; }
 
 /* 只有測試模式會用到 */
-export async function wipe() { if (!TEST) return; await open(); const tx = write('photos', 'meta'), end = done(tx); tx.objectStore('photos').clear(); tx.objectStore('meta').clear(); await end; }
+export async function wipe() { if (!TEST) return; await open(); const tx = write('photos', 'meta', 'thumbs'), end = done(tx); tx.objectStore('photos').clear(); tx.objectStore('thumbs').clear(); tx.objectStore('meta').clear(); await end; }
